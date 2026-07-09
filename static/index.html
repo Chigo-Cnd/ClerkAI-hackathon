@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ClerkAI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink-navy: #16213E;
+    --naira-gold: #C99A44;
+    --warm-paper: #FBF8F2;
+    --bubble-customer: #F3E4C8;
+    --muted-text: #5A6478;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--warm-paper);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: var(--ink-navy);
+    color: var(--warm-paper);
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .logo-ring {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    border: 3px solid var(--naira-gold);
+    transform: rotate(20deg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Fraunces', serif;
+    font-weight: 700;
+    color: var(--warm-paper);
+    background: var(--ink-navy);
+  }
+  header h1 {
+    font-family: 'Fraunces', serif;
+    font-size: 20px;
+    font-weight: 600;
+  }
+  #chat {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .bubble {
+    max-width: 75%;
+    padding: 10px 14px;
+    border-radius: 14px;
+    font-size: 15px;
+    line-height: 1.4;
+  }
+  .bubble.user {
+    align-self: flex-end;
+    background: var(--bubble-customer);
+    color: var(--ink-navy);
+    border-bottom-right-radius: 4px;
+  }
+  .bubble.agent {
+    align-self: flex-start;
+    background: #FFFFFF;
+    color: var(--ink-navy);
+    border: 1px solid #EEE6D8;
+    border-bottom-left-radius: 4px;
+  }
+  .stamp-card {
+    align-self: flex-start;
+    max-width: 80%;
+    border: 2px dashed var(--naira-gold);
+    background: var(--warm-paper);
+    border-radius: 10px;
+    padding: 10px 14px;
+    margin-top: -4px;
+  }
+  .stamp-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    color: var(--naira-gold);
+    text-transform: uppercase;
+    font-weight: 500;
+    margin-bottom: 4px;
+  }
+  .stamp-detail {
+    font-size: 14px;
+    color: var(--ink-navy);
+  }
+  .stamp-detail .num {
+    font-family: 'IBM Plex Mono', monospace;
+  }
+  #input-row {
+    display: flex;
+    padding: 14px;
+    gap: 10px;
+    border-top: 1px solid #EEE6D8;
+    background: #fff;
+  }
+  #input-row input {
+    flex: 1;
+    padding: 12px 14px;
+    border-radius: 20px;
+    border: 1px solid #DDD3BE;
+    font-family: 'Inter', sans-serif;
+    font-size: 15px;
+    outline: none;
+  }
+  #input-row input:focus { border-color: var(--naira-gold); }
+  #input-row button {
+    background: var(--ink-navy);
+    color: var(--warm-paper);
+    border: none;
+    border-radius: 20px;
+    padding: 0 20px;
+    font-family: 'Inter', sans-serif;
+    font-weight: 600;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+  <header>
+    <div class="logo-ring">C</div>
+    <h1>ClerkAI</h1>
+  </header>
+  <div id="chat"></div>
+  <div id="input-row">
+    <input type="text" id="messageInput" placeholder="Type a message..." autocomplete="off">
+    <button onclick="sendMessage()">Send</button>
+  </div>
+
+<script>
+const chatEl = document.getElementById('chat');
+const inputEl = document.getElementById('messageInput');
+
+function addBubble(text, sender) {
+  const div = document.createElement('div');
+  div.className = 'bubble ' + sender;
+  div.textContent = text;
+  chatEl.appendChild(div);
+  chatEl.scrollTop = chatEl.scrollHeight;
+}
+
+function addStampCard(action) {
+  const div = document.createElement('div');
+  div.className = 'stamp-card';
+
+  let label = '';
+  let detail = '';
+  const r = action.result;
+
+  if (action.type === 'create_invoice') {
+    label = 'Invoice Created';
+    const inv = r.invoice;
+    detail = `<span class="num">₦${Number(inv.total_amount).toLocaleString()}</span> · ${inv.quantity}x · status: ${inv.status}`;
+  } else if (action.type === 'schedule_followup') {
+    label = 'Follow-up Scheduled';
+    const f = r.followup;
+    detail = `${f.message} · <span class="num">${new Date(f.scheduled_for).toLocaleDateString()}</span>`;
+  } else if (action.type === 'escalate_to_owner') {
+    label = 'Sent to Owner for Approval';
+    const e = r.escalation;
+    detail = e.reason;
+  }
+
+  div.innerHTML = `<div class="stamp-label">${label}</div><div class="stamp-detail">${detail}</div>`;
+  chatEl.appendChild(div);
+  chatEl.scrollTop = chatEl.scrollHeight;
+}
+
+async function sendMessage() {
+  const text = inputEl.value.trim();
+  if (!text) return;
+  addBubble(text, 'user');
+  inputEl.value = '';
+
+  const typingEl = document.createElement('div');
+  typingEl.className = 'bubble agent';
+  typingEl.id = 'typingIndicator';
+  typingEl.textContent = 'ClerkAI is typing...';
+  chatEl.appendChild(typingEl);
+  chatEl.scrollTop = chatEl.scrollHeight;
+
+  const res = await fetch('/api/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ customer_phone: '+2348012345678', message: text })
+  });
+  const data = await res.json();
+  document.getElementById('typingIndicator').remove();
+
+  addBubble(data.reply, 'agent');
+  data.actions.forEach(addStampCard);
+}
+
+inputEl.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') sendMessage();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>ClerkAI — Owner Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root { --ink-navy:#16213E; --naira-gold:#C99A44; --warm-paper:#FBF8F2; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:'Inter',sans-serif; background:var(--warm-paper); color:var(--ink-navy); }
+  header { background:var(--ink-navy); color:var(--warm-paper); padding:16px 24px; display:flex; align-items:center; gap:10px; }
+  header h1 { font-family:'Fraunces',serif; font-size:20px; }
+  .logo-ring { width:30px; height:30px; border-radius:50%; border:3px solid var(--naira-gold); transform:rotate(20deg); display:flex; align-items:center; justify-content:center; font-family:'Fraunces',serif; font-weight:700; }
+  #loginScreen { max-width:320px; margin:100px auto; text-align:center; }
+  #loginScreen input { width:100%; padding:12px; margin:16px 0; border:1px solid #DDD3BE; border-radius:8px; font-size:15px; }
+  #loginScreen button { width:100%; padding:12px; background:var(--ink-navy); color:var(--warm-paper); border:none; border-radius:8px; font-weight:600; cursor:pointer; }
+  #loginError { color:#B3261E; font-size:13px; margin-top:8px; display:none; }
+  #dashboard { display:none; padding:24px; max-width:900px; margin:0 auto; }
+  section { margin-bottom:32px; }
+  section h2 { font-family:'Fraunces',serif; font-size:18px; margin-bottom:12px; border-bottom:2px dashed var(--naira-gold); padding-bottom:8px; }
+  .row { background:#fff; border:1px solid #EEE6D8; border-radius:8px; padding:12px 16px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; }
+  .row .name { font-weight:600; }
+  .row .detail { font-size:13px; color:#5A6478; }
+  .row .amount { font-family:'IBM Plex Mono',monospace; font-weight:500; }
+  .empty { color:#5A6478; font-size:14px; font-style:italic; }
+  .status-pending { color:var(--naira-gold); font-weight:600; }
+</style>
+</head>
+<body>
+
+<div id="loginScreen">
+  <div class="logo-ring" style="margin:0 auto 12px;">C</div>
+  <h1 style="font-family:'Fraunces',serif;">ClerkAI Dashboard</h1>
+  <input type="password" id="passwordInput" placeholder="Demo password">
+  <button onclick="login()">Enter</button>
+  <div id="loginError">Wrong password — try again.</div>
+</div>
+
+<div id="dashboard">
+  <header><div class="logo-ring">C</div><h1>ClerkAI — Amaka's Dashboard</h1></header>
+  <div style="padding:24px; max-width:900px; margin:0 auto;">
+    <section>
+      <h2>Pending Approvals</h2>
+      <div id="escalationsList"></div>
+    </section>
+    <section>
+      <h2>Invoices</h2>
+      <div id="invoicesList"></div>
+    </section>
+    <section>
+      <h2>Follow-ups</h2>
+      <div id="followupsList"></div>
+    </section>
+  </div>
+</div>
+
+<script>
+async function login() {
+  const password = document.getElementById('passwordInput').value;
+  const res = await fetch('/api/login', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({password})
+  });
+  if (res.ok) {
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('dashboard').style.display = 'block';
+    loadData();
+  } else {
+    document.getElementById('loginError').style.display = 'block';
+  }
+}
+
+async function loadData() {
+  const inv = await (await fetch('/api/invoices')).json();
+  const fu = await (await fetch('/api/followups')).json();
+  const esc = await (await fetch('/api/escalations')).json();
+
+  document.getElementById('invoicesList').innerHTML = inv.length ? inv.map(i => `
+    <div class="row">
+      <div><div class="name">${i.customers?.name || 'Unknown'}</div><div class="detail">${i.products?.name || ''} ${i.products?.size ? '(size '+i.products.size+')' : ''} · qty ${i.quantity}</div></div>
+      <div class="amount">₦${Number(i.total_amount).toLocaleString()}</div>
+    </div>`).join('') : '<div class="empty">No invoices yet.</div>';
+
+  document.getElementById('followupsList').innerHTML = fu.length ? fu.map(f => `
+    <div class="row">
+      <div><div class="name">${f.customers?.name || 'Unknown'}</div><div class="detail">${f.message}</div></div>
+      <div class="detail">${new Date(f.scheduled_for).toLocaleDateString()}</div>
+    </div>`).join('') : '<div class="empty">No follow-ups scheduled.</div>';
+
+  document.getElementById('escalationsList').innerHTML = esc.length ? esc.map(e => `
+    <div class="row">
+      <div><div class="name">${e.customers?.name || 'Unknown'}</div><div class="detail">${e.reason}</div></div>
+      <div class="status-pending">${e.status}</div>
+    </div>`).join('') : '<div class="empty">Nothing needs your approval right now.</div>';
+}
+
+document.getElementById('passwordInput').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
+</script>
+</body>
+</html>
